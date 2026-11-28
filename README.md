@@ -33,7 +33,7 @@ Example configs: [Trilium Notes](docs/examples/trilium.yaml), [OpenCloud](docs/e
 ```yaml
 services:
   mcp-proxy:
-    image: ghcr.io/marceltov/mcp-login-proxy:0.4.0
+    image: ghcr.io/marceltov/mcp-login-proxy:0.5.0
     restart: unless-stopped
     environment:
       MCP_BASE_URL: https://mcp.example.org   # the public URL, behind your TLS proxy

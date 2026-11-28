@@ -5,6 +5,8 @@ checked, and what the proxy adds to each request it forwards. `${NAME}` in it is
 environment when it's loaded, so secrets stay out of the file. See docs/configuration.md.
 """
 
+import base64
+import mimetypes
 import os
 import re
 from collections.abc import Mapping
@@ -14,8 +16,8 @@ from typing import Any, Literal
 
 import yaml
 from mcp.server.auth.routes import validate_issuer_url
-from mcp_login_oauth import LoginField
-from pydantic import AnyHttpUrl, BaseModel, ConfigDict, Field, ValidationError, model_validator
+from mcp_login_oauth import LoginField, PageTheme
+from pydantic import AnyHttpUrl, BaseModel, ConfigDict, Field, PrivateAttr, ValidationError, model_validator
 
 from mcp_login_proxy.template import VAR_FUNCTIONS, placeholders
 
@@ -28,6 +30,16 @@ class _Strict(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True, populate_by_name=True)
 
 
+class Link(_Strict):
+    text: str
+    url: str
+
+
+class Bullets(_Strict):
+    label: str
+    items: list[str]
+
+
 class FormField(_Strict):
     name: str
     label: str
@@ -35,10 +47,52 @@ class FormField(_Strict):
     required: bool = False
     autocomplete: str | None = None
     hint: str | None = None
+    icon: str | None = None  # key, lock, user or mail, before the label
+    link: Link | None = None  # where to get the value, on the label's line
+    path: list[str] = []  # the way there in the upstream's UI
+    bullets: Bullets | None = None  # what the value needs, e.g. a token's scopes
+
+    @model_validator(mode="after")
+    def _valid(self):
+        self.to_login_field()  # LoginField's own checks, at startup
+        return self
 
     def to_login_field(self) -> LoginField:
         return LoginField(self.name, self.label, type=self.type, required=self.required,
-                          autocomplete=self.autocomplete, hint=self.hint)
+                          autocomplete=self.autocomplete, hint=self.hint, icon=self.icon,
+                          link=(self.link.text, self.link.url) if self.link else None, path=tuple(self.path),
+                          bullets=(self.bullets.label, tuple(self.bullets.items)) if self.bullets else None)
+
+
+class Theme(_Strict):
+    """The upstream's design on the login pages (mcp-login-oauth's PageTheme). `logo` is the path of an
+    image file in the container, read once at startup and inlined."""
+    light: dict[str, str] = {}
+    dark: dict[str, str] = {}
+    logo: Path | None = None
+    logo_ratio: float | None = None
+    logo_tint: bool = True
+    logo_name: bool = False
+    _page_theme: PageTheme = PrivateAttr()
+
+    @model_validator(mode="after")
+    def _build(self):
+        logo = None
+        if self.logo:
+            kind = mimetypes.guess_type(self.logo.name)[0]
+            if not kind or not kind.startswith("image/"):
+                raise ValueError(f"logo {self.logo} is not an image file (.svg, .png, …)")
+            try:
+                logo = f"data:{kind};base64,{base64.b64encode(self.logo.read_bytes()).decode()}"
+            except OSError as e:
+                raise ValueError(f"can't read the logo {self.logo}: {e.strerror}") from None
+        self._page_theme = PageTheme(light=self.light, dark=self.dark, logo=logo, logo_ratio=self.logo_ratio,
+                                     logo_tint=self.logo_tint, logo_name=self.logo_name)
+        return self
+
+    @property
+    def page_theme(self) -> PageTheme:
+        return self._page_theme
 
 
 class HttpRequest(_Strict):
@@ -112,6 +166,7 @@ class ProxyConfig(_Strict):
     upstream: str
     instructions: str | None = None
     fields: list[FormField] = []  # the login form; none with login.oidc
+    theme: Theme | None = None
     login: Login
     messages: dict[str, str] = {}
     revoke: HttpRequest | None = None
