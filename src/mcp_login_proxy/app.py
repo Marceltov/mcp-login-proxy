@@ -39,7 +39,7 @@ def build_provider(config: Config, client: httpx.AsyncClient, store_dir: Path, *
                 service_name=proxy.service_name,
                 fields=[f.to_login_field() for f in proxy.fields],
                 check_login=hooks.check_login, on_revoke=hooks.on_revoke, verify_static=hooks.verify_static,
-                token_prefix=proxy.token_prefix)
+                token_prefix=proxy.token_prefix, theme=proxy.theme.page_theme if proxy.theme else None)
     if oidc := proxy.login.oidc:
         args["oidc"] = OidcLogin(issuer=oidc.issuer, client_id=oidc.client_id, client_secret=oidc.client_secret,
                                  scopes=tuple(oidc.scopes), name=oidc.name, verify_tls=oidc.verify_tls,

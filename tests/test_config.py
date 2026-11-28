@@ -124,3 +124,53 @@ def test_port_must_be_int(env):
     with pytest.raises(ConfigError, match="MCP_PORT"):
         load_config({**env(USERS), "MCP_PORT": "eighty"})
     assert load_config({**env(USERS), "MCP_PORT": "9000"}).port == 9000
+
+
+TOKEN_FORM = """
+service_name: MailFlow
+upstream: http://mcp:8082/mcp
+fields:
+  - name: token
+    label: API token
+    type: password
+    icon: key
+    link: {text: Open MailFlow, url: "LINK"}
+    path: [Settings, Security, API tokens]
+    bullets: {label: Scopes, items: [read, draft]}
+login:
+  upstream: {}
+upstream_headers: {Authorization: "Bearer {token}"}
+"""
+
+
+def test_theme_and_field_extras_load(env, tmp_path):
+    logo = tmp_path / "logo.svg"
+    logo.write_text('<svg xmlns="http://www.w3.org/2000/svg"/>')
+    yaml = TOKEN_FORM.replace("LINK", "https://mail.example.org/") + (
+        f"theme: {{light: {{accent: '#5340d6'}}, dark: {{accent: '#9b82ff'}}, logo: {logo}, logo_ratio: 1, "
+        "logo_tint: false, logo_name: true}\n")
+    proxy = load_config(env(yaml)).proxy
+    theme = proxy.theme.page_theme
+    assert theme.light == {"accent": "#5340d6"} and theme.logo.startswith("data:image/svg+xml;base64,")
+    assert not theme.logo_tint and theme.logo_name
+    field = proxy.fields[0].to_login_field()
+    assert field.icon == "key" and field.link == ("Open MailFlow", "https://mail.example.org/")
+    assert field.path == ("Settings", "Security", "API tokens") and field.bullets == ("Scopes", ("read", "draft"))
+
+
+@pytest.mark.parametrize("extra, match", [
+    ("theme: {light: {accent: 'red;}'}}\n", "accent"),
+    ("theme: {light: {colour: red}}\n", "colour"),
+    ("theme: {logo: /nonexistent/logo.svg, logo_ratio: 1}\n", "logo"),
+    ("theme: {logo: /etc/hostname, logo_ratio: 1}\n", "image"),
+])
+def test_bad_theme_is_an_error_at_startup(env, extra, match):
+    with pytest.raises(ConfigError, match=match):
+        load_config(env(TOKEN_FORM.replace("LINK", "https://mail.example.org/") + extra))
+
+
+@pytest.mark.parametrize("link, icon", [("javascript:alert(1)", "key"), ("https://mail.example.org/", "rocket")])
+def test_bad_field_extras_are_errors(env, link, icon):
+    yaml = TOKEN_FORM.replace("LINK", link).replace("icon: key", f"icon: {icon}")
+    with pytest.raises(ConfigError):
+        load_config(env(yaml))

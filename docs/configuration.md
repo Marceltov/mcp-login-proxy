@@ -22,7 +22,8 @@ A missing or invalid setting stops the container at startup with a message namin
 | `service_name` | required | Shown on the login form |
 | `upstream` | required | The MCP server's full URL, e.g. `http://trilium:8080/mcp`; the query string of each request is kept |
 | `instructions` | none | Added to the server's `initialize` result as `instructions` |
-| `fields` | required, none with `oidc` | The login form: a list of `{name, label, type, required, autocomplete, hint}`; `type` is `text`, `password` or `email` |
+| `fields` | required, none with `oidc` | The login form: a list of `{name, label, type, required, autocomplete, hint, icon, link, path, bullets}` (below) |
+| `theme` | none | The upstream's design on the login pages (below) |
 | `login` | required | Exactly one of `users`, `upstream`, `exchange` or `oidc` (below) |
 | `messages` | none | For `exchange`: an error code from the login answer → the text shown on the form |
 | `revoke` | none | A request sent when a client revokes its login: `{method, url, headers, json}` |
@@ -34,6 +35,32 @@ A missing or invalid setting stops the container at startup with a message namin
 | `store_salt` | `mcp-login-proxy-oauth` | Salt for the store's encryption key |
 
 Text fields are trimmed before they're used; password fields are passed exactly as typed.
+
+### `fields`
+
+`type` is `text`, `password` or `email`. The rest say where the value comes from:
+
+| Key | Shown |
+|---|---|
+| `hint` | A sentence above the input |
+| `icon` | `key`, `lock`, `user` or `mail`, before the label |
+| `link` | `{text, url}` on the label's line, opening in a new tab |
+| `path` | The way there in the upstream's UI, e.g. `[Settings, Security, API tokens]` |
+| `bullets` | `{label, items}`, a list of what the value needs, e.g. `{label: Scopes, items: [read, draft]}` |
+
+### `theme`
+
+mcp-login-oauth's `PageTheme`: `light` and `dark` set the page's CSS variables (`accent`, `accent-hover`, `focus`, `font`, `font-heading`, `bg`, `card`, `radius`, `logo-height` and the others in its [reference](https://mcp-login-oauth.marceltov.de/reference/#pagetheme)), `dark` on top of `light`. `logo` is the path of an image file in the container, read at startup and inlined, with `logo_ratio` its width divided by its height. A monochrome wordmark is drawn in the text colour in place of the name; an app icon in colour sets `logo_tint: false` and `logo_name: true`. A bad value or an unreadable logo stops the container at startup.
+
+```yaml
+theme:
+  light: {accent: "#5340d6", accent-hover: "#3f2fb0", focus: "#5340d6", font: '"DM Sans", system-ui, sans-serif'}
+  dark: {accent: "#9b82ff", accent-hover: "#b9a8ff", focus: "#9b82ff"}
+  logo: /config/logo.svg
+  logo_ratio: 1
+  logo_tint: false
+  logo_name: true
+```
 
 ### `login.users`
 
