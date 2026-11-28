@@ -19,7 +19,7 @@ from mcp_login_oauth import BearerPrefixMiddleware, LoginOAuthProvider, OidcLogi
 from pydantic import AnyHttpUrl
 from starlette.applications import Starlette
 from starlette.requests import Request
-from starlette.responses import JSONResponse
+from starlette.responses import JSONResponse, RedirectResponse, Response
 from starlette.routing import Route
 
 from mcp_login_proxy.config import Config, ConfigError, load_config
@@ -70,13 +70,19 @@ def build_app(config: Config, store_dir: Path = Path("/data/oauth"),
             ok = False
         return JSONResponse({"status": "ok", "upstream": "ok" if ok else "unreachable"})
 
+    async def favicon(_: Request) -> Response:
+        # Clients that take a connector's icon from its domain's favicon get the upstream app's.
+        if not proxy.favicon:
+            return Response(status_code=404)
+        return RedirectResponse(str(proxy.favicon), status_code=302)
+
     @contextlib.asynccontextmanager
     async def lifespan(_):
         yield
         await client.aclose()
 
     app = Starlette(routes=[*provider.get_routes(mcp_path=MCP_PATH), Route("/health", health),
-                            Route(MCP_PATH, gate, methods=["GET", "POST", "DELETE"])],
+                            Route("/favicon.ico", favicon), Route(MCP_PATH, gate, methods=["GET", "POST", "DELETE"])],
                     middleware=provider.get_middleware(), lifespan=lifespan)
     return BearerPrefixMiddleware(app)
 

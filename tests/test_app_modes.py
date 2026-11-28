@@ -125,3 +125,12 @@ def test_src_names_no_service():
     src = Path(__file__).parent.parent / "src"
     for path in src.rglob("*.py"):
         assert not re.search(r"trilium|openbb|opencloud", path.read_text(), re.I), path
+
+
+def test_favicon_redirects_to_the_configured_icon(trilium, tmp_path):
+    with client_for(openbb(trilium[0]), tmp_path) as c:
+        assert c.get("/favicon.ico", follow_redirects=False).status_code == 404
+    proxy = openbb(trilium[0]).model_copy(update={"favicon": "https://mail.example.org/favicon.svg"})
+    with client_for(proxy, tmp_path / "2") as c:
+        r = c.get("/favicon.ico", follow_redirects=False)
+        assert r.status_code == 302 and r.headers["location"] == "https://mail.example.org/favicon.svg"

@@ -167,6 +167,7 @@ class ProxyConfig(_Strict):
     instructions: str | None = None
     fields: list[FormField] = []  # the login form; none with login.oidc
     theme: Theme | None = None
+    favicon: AnyHttpUrl | None = None  # /favicon.ico redirects here, e.g. the upstream app's own icon
     login: Login
     messages: dict[str, str] = {}
     revoke: HttpRequest | None = None

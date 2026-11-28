@@ -24,6 +24,7 @@ A missing or invalid setting stops the container at startup with a message namin
 | `instructions` | none | Added to the server's `initialize` result as `instructions` |
 | `fields` | required, none with `oidc` | The login form: a list of `{name, label, type, required, autocomplete, hint, icon, link, path, bullets}` (below) |
 | `theme` | none | The upstream's design on the login pages (below) |
+| `favicon` | none | A URL `/favicon.ico` redirects to, e.g. the upstream app's own icon, for clients that show a connector with its domain's favicon |
 | `login` | required | Exactly one of `users`, `upstream`, `exchange` or `oidc` (below) |
 | `messages` | none | For `exchange`: an error code from the login answer → the text shown on the form |
 | `revoke` | none | A request sent when a client revokes its login: `{method, url, headers, json}` |
@@ -126,6 +127,7 @@ Mount a volume at `/data`. It holds the OAuth store (registered clients, tokens 
 | Path | What |
 |---|---|
 | `/mcp` | The MCP server, behind the login |
+| `/favicon.ico` | A redirect to `favicon`; 404 without it |
 | `/health` | `{"status": "ok"}`, plus `"upstream": "ok" \| "unreachable"` with `health` set; no login needed |
 | `/.well-known/…`, `/authorize`, `/token`, `/register`, `/revoke` and the login page | The OAuth endpoints MCP clients find and use on their own |
 
